@@ -607,3 +607,24 @@ jobs:
               echo "Triage locally: \`SCED-tools/scripts/check-upstream-overlap.sh --repo ${GITHUB_REPOSITORY##*/}\`"
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  # ------------------------------------------------------------- keepalive
+  # GitHub disables a scheduled workflow after 60 days without repository
+  # activity. When upstream is quiet this workflow pushes nothing, so the
+  # schedule switches itself off (SCED: 2026-12-12). Re-enabling the workflow
+  # through the API on every run resets that timer without adding a commit to
+  # `korean`. A separate job so that `actions: write` stays out of `sync`, and
+  # so that a failed sync still keeps the schedule alive. Deliberately not
+  # `|| true`: if the call fails, the run goes red instead of silently letting
+  # the schedule expire.
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Re-enable this workflow (reset the 60-day inactivity timer)
+        shell: bash
+        run: |
+          gh api --method PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/daily-upstream-sync.yml/enable"
+          echo "::notice::daily-upstream-sync re-enabled — 60-day inactivity timer reset"
